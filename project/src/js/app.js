@@ -62,18 +62,19 @@ function listHtml(){
   if(state.error)return `<div class="message error">${esc(state.error)}<button id="retry">Retry</button></div>`;
   return state.games.map((g,i)=>{const id=gameId(g),prog=gameProgress.get(id),inProg=prog&&prog.total&&prog.done<prog.total,done=analyzedGames.has(id)&&!inProg,pct=inProg?Math.min(100,Math.round(prog.done/prog.total*100)):0;const white=g.white.username.toLowerCase()===state.user,me=white?g.white:g.black,op=white?g.black:g.white;const outcome=me.result==="win"?"W":op.result==="win"?"L":"D";return `<button class="game-item ${i===state.game?"selected":""} ${done?"analyzed":""}" data-game="${i}"><b class="outcome ${outcome.toLowerCase()}" aria-label="${outcome === "W" ? "Win" : outcome === "L" ? "Loss" : "Draw"}">${outcome === "W" ? `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M3.2 7.5 8.1 11.1 12 4.4 15.9 11.1 20.8 7.5 19.8 16.9C17.4 18.2 14.8 18.8 12 18.8s-5.4-.6-7.8-1.9Z"/></svg>` : outcome === "L" ? `<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><g transform="rotate(-14 12 12)"><rect x="5.8" y="4.5" width="2.2" height="15" rx="1.1" fill="#fff"/><path fill="#fff" d="M9.4 5.2c2.2-1 4.4-.2 6.8-.5 1-.1 1.8-.4 2.5-.8v8.4c-.7.4-1.5.7-2.5.8-2.4.3-4.6-.5-6.8.5Z"/></g></svg>` : "½"}</b><span><strong>${esc(op.username)}</strong><small>${me.rating} · ${op.rating}</small></span><span class="right"><strong>${result(g)}</strong><small>${esc(g.time_class||g.time_control||"game")} · ${when(g.end_time)}</small></span>${pct>0?`<i class="game-prog" style="width:${pct}%"></i>`:""}</button>`;}).join("");
 }
-function piece(piece){return `/icons/pieces/neo-angle/${piece.color}${piece.type}.png`;}
+const BASE = location.pathname.startsWith("/chessoby") ? "/chessoby" : "";
+function piece(piece){return `${BASE}/icons/pieces/neo-angle/${piece.color}${piece.type}.png`;}
 const CLASSES = [
-  { key: "brilliant", label: "Brilliant", color: "#26c2a3", icon: "/icons/ratings/brilliant.png" },
-  { key: "great", label: "Great", color: "#5c8bb0", icon: "/icons/ratings/great.png" },
-  { key: "best", label: "Best", color: "#81b64c", icon: "/icons/ratings/best.png" },
-  { key: "excellent", label: "Excellent", color: "#96bc4b", icon: "/icons/ratings/excellent.png" },
-  { key: "good", label: "Good", color: "#96af8b", icon: "/icons/ratings/good.png" },
-  { key: "book", label: "Book", color: "#c49a6c", icon: "/icons/ratings/book.png" },
-  { key: "inaccuracy", label: "Inaccuracy", color: "#f7c631", icon: "/icons/ratings/inaccuracy.png" },
-  { key: "mistake", label: "Mistake", color: "#e58f2a", icon: "/icons/ratings/mistake.png" },
-  { key: "miss", label: "Miss", color: "#ff7769", icon: "/icons/ratings/miss.png" },
-  { key: "blunder", label: "Blunder", color: "#ca3431", icon: "/icons/ratings/blunder.png" }
+  { key: "brilliant", label: "Brilliant", color: "#26c2a3", icon: `${BASE}/icons/ratings/brilliant.png` },
+  { key: "great", label: "Great", color: "#5c8bb0", icon: `${BASE}/icons/ratings/great.png` },
+  { key: "best", label: "Best", color: "#81b64c", icon: `${BASE}/icons/ratings/best.png` },
+  { key: "excellent", label: "Excellent", color: "#96bc4b", icon: `${BASE}/icons/ratings/excellent.png` },
+  { key: "good", label: "Good", color: "#96af8b", icon: `${BASE}/icons/ratings/good.png` },
+  { key: "book", label: "Book", color: "#c49a6c", icon: `${BASE}/icons/ratings/book.png` },
+  { key: "inaccuracy", label: "Inaccuracy", color: "#f7c631", icon: `${BASE}/icons/ratings/inaccuracy.png` },
+  { key: "mistake", label: "Mistake", color: "#e58f2a", icon: `${BASE}/icons/ratings/mistake.png` },
+  { key: "miss", label: "Miss", color: "#ff7769", icon: `${BASE}/icons/ratings/miss.png` },
+  { key: "blunder", label: "Blunder", color: "#ca3431", icon: `${BASE}/icons/ratings/blunder.png` }
 ];
 const CLASS_MAP = Object.fromEntries(CLASSES.map(c => [c.key, c]));
 const BAD_CLASSES = new Set(["inaccuracy", "mistake", "miss", "blunder"]);
@@ -143,7 +144,7 @@ function createBranch(anchor, parentId, parentStep, firstPos) {
 
 const PIECE_VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 let bookSet = new Set();
-fetch("/data/book.json").then(r => r.ok ? r.json() : []).then(arr => {
+fetch(`${BASE}/data/book.json`).then(r => r.ok ? r.json() : []).then(arr => {
   bookSet = new Set(arr);
   if (state.positions.length) updateAnalysis();
 }).catch(() => {});
@@ -361,7 +362,7 @@ function reviewPanelHtml(size) {
     navEnd = `branch:${id}:${brLen - 1}`;
   }
   const nav = `<nav class="rev-nav"><button data-nav="${navStart}" ${dis || atStart ? "disabled" : ""}>|‹</button><button data-nav="${navPrev}" ${dis || atStart ? "disabled" : ""}>‹</button><button data-nav="${navNext}" ${dis || atEnd ? "disabled" : ""}>›</button><button data-nav="${navEnd}" ${dis || atEnd ? "disabled" : ""}>›|</button></nav>`;
-  return `<section class="review-panel"${h}><div class="rev-head"><h2>Review</h2></div><div class="rev-players"><div class="rev-player"><div class="rev-avatar white"><img src="/icons/pieces/neo-angle/wp.png" alt=""></div></div><span></span><div class="rev-player"><div class="rev-avatar black"><img src="/icons/pieces/neo-angle/bp.png" alt=""></div></div></div><div class="rev-acc"><div class="rev-pill white">${acc.w}</div><span></span><div class="rev-pill black">${acc.b}</div></div><div class="rev-list">${rows}</div>${nav}</section>`;
+  return `<section class="review-panel"${h}><div class="rev-head"><h2>Review</h2></div><div class="rev-players"><div class="rev-player"><div class="rev-avatar white"><img src="${BASE}/icons/pieces/neo-angle/wp.png" alt=""></div></div><span></span><div class="rev-player"><div class="rev-avatar black"><img src="${BASE}/icons/pieces/neo-angle/bp.png" alt=""></div></div></div><div class="rev-acc"><div class="rev-pill white">${acc.w}</div><span></span><div class="rev-pill black">${acc.b}</div></div><div class="rev-list">${rows}</div>${nav}</section>`;
 }
 
 function moveBadgeHtml(cls, sq, orientation) {
@@ -805,7 +806,7 @@ function playLocalSound(move) {
   if (move.flags.includes("k") || move.flags.includes("q")) cue = "castle";
   if (move.promotion) cue = "promote";
   if (/[+#]$/.test(move.san)) cue = "move-check";
-  const sound = new Audio("/sounds/default/" + cue + ".mp3");
+  const sound = new Audio(`${BASE}/sounds/default/` + cue + ".mp3");
   void sound.play().catch(() => {});
 }
 
@@ -1203,7 +1204,7 @@ function handleWsMessage(msg) {
   if (msg.type === "live_found") {
     if (!state.livePopup) {
       window.open(
-        `/live/${encodeURIComponent(state.user)}`,
+        `${BASE}/live/${encodeURIComponent(state.user)}`,
         "chessoby_live",
         "popup=yes,width=1246,height=880,resizable=no,menubar=no,toolbar=no,location=no,status=no"
       );
@@ -1269,7 +1270,7 @@ function openUser(username) {
   render();
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}/ws/${encodeURIComponent(state.user)}`);
+  ws = new WebSocket(`${proto}//${location.host}${BASE}/ws/${encodeURIComponent(state.user)}`);
   ws.onopen = () => {
     for (const queued of wsSendQueue) ws.send(queued);
     wsSendQueue = [];
@@ -1299,7 +1300,7 @@ function openUser(username) {
 }
 
 function loadRecentUsers() {
-  fetch("/api/users")
+  fetch(`${BASE}/api/users`)
     .then(r => r.ok ? r.json() : { users: [] })
     .then(data => {
       state.recentUsers = data.users || [];
@@ -1311,7 +1312,7 @@ function loadRecentUsers() {
 function navigateToUser(username) {
   const clean = username.trim().toLowerCase();
   if (!clean) return;
-  const target = `/u/${encodeURIComponent(clean)}`;
+  const target = `${BASE}/u/${encodeURIComponent(clean)}`;
   if (location.pathname !== target) history.pushState({ user: clean }, "", target);
   openUser(clean);
 }
@@ -1325,7 +1326,8 @@ function navigateHome() {
   state.positions = [];
   state.error = "";
   state.loading = false;
-  if (location.pathname !== "/") history.pushState({}, "", "/");
+  const homePath = BASE ? `${BASE}/` : "/";
+  if (location.pathname !== homePath) history.pushState({}, "", homePath);
   renderHome();
   loadRecentUsers();
 }
@@ -1355,7 +1357,7 @@ function openLivePopup(username) {
   render();
 
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}/ws/${encodeURIComponent(state.user)}`);
+  ws = new WebSocket(`${proto}//${location.host}${BASE}/ws/${encodeURIComponent(state.user)}`);
   ws.onopen = () => {
     for (const queued of wsSendQueue) ws.send(queued);
     wsSendQueue = [];
@@ -1368,13 +1370,14 @@ function openLivePopup(username) {
 }
 
 function bootFromUrl() {
-  const liveM = location.pathname.match(/^\/live\/([^/]+)\/?$/);
+  const relPath = BASE && location.pathname.startsWith(BASE) ? (location.pathname.slice(BASE.length) || "/") : location.pathname;
+  const liveM = relPath.match(/^\/live\/([^/]+)\/?$/);
   if (liveM) {
     openLivePopup(decodeURIComponent(liveM[1]));
     return;
   }
   state.livePopup = false;
-  const m = location.pathname.match(/^\/u\/([^/]+)\/?$/);
+  const m = relPath.match(/^\/u\/([^/]+)\/?$/);
   if (m) {
     openUser(decodeURIComponent(m[1]));
   } else {

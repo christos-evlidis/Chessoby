@@ -5,9 +5,11 @@ import ctypes
 from datetime import datetime, timezone
 import io
 import json
+import os
 from pathlib import Path
 from queue import Empty, Queue
 import re
+import shutil
 import subprocess
 from threading import Event, Lock, RLock, Thread
 from time import time
@@ -15,19 +17,28 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 import chess.pgn
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory
 from flask_sock import Sock
 
 import db
-from live_watcher import LiveBoardWatcher
+try:
+    from live_watcher import LiveBoardWatcher
+except Exception:
+    LiveBoardWatcher = None
 
 BASE_DIR = Path(__file__).parent
 SRC_DIR = BASE_DIR.parent / "src"
-ENGINE = SRC_DIR / "engine/stockfish/stockfish-19/stockfish-windows-x86-64-universal.exe"
-THREADS = 10
-GAME_DEPTH = 20
-GAME_MOVETIME = 10000  # 10s max per position
-GAME_HASH = 1024       # MB of transposition table
+IS_WIN = sys.platform == "win32"
+_DEFAULT_ENGINE = (
+    str(SRC_DIR / "engine/stockfish/stockfish-19/stockfish-windows-x86-64-universal.exe")
+    if IS_WIN
+    else (shutil.which("stockfish") or "stockfish")
+)
+ENGINE = Path(os.environ.get("CHESSOBY_ENGINE", _DEFAULT_ENGINE))
+THREADS = int(os.environ.get("CHESSOBY_THREADS", "10" if IS_WIN else "1"))
+GAME_DEPTH = int(os.environ.get("CHESSOBY_DEPTH", "20" if IS_WIN else "16"))
+GAME_MOVETIME = int(os.environ.get("CHESSOBY_MOVETIME", "10000" if IS_WIN else "3000"))
+GAME_HASH = int(os.environ.get("CHESSOBY_HASH", "1024" if IS_WIN else "128"))
 
 FEN = re.compile(
     r"[prnbqkPRNBQK1-8]+(?:/[prnbqkPRNBQK1-8]+){7} [wb] (?:-|K?Q?k?q?) (?:-|[a-h][36]) [0-9]{1,6} [1-9][0-9]{0,5}"
@@ -182,6 +193,9 @@ class LiveSessionManager:
             self._session = None
             self._status = {"state": "checking", "message": "Checking for live board"}
             self._ensure_worker()
+            if LiveBoardWatcher is None:
+                self._broadcast(username, {"type": "live_status", "watching": False, "state": "stopped", "message": "Live board watching is only available on Windows."})
+                return
             watcher = LiveBoardWatcher(
                 username=username,
                 on_status=lambda st: self._on_watcher_status(username, st),
@@ -403,10 +417,10 @@ class LiveSessionManager:
             if engine_ready and engine is not None and engine.poll() is None:
                 return True
             try:
-                flags = subprocess.CREATE_NO_WINDOW
+                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
                 engine = subprocess.Popen(
                     [str(ENGINE)],
-                    cwd=ENGINE.parent,
+                    cwd=ENGINE.parent if ENGINE.parent.exists() else None,
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
@@ -530,7 +544,12 @@ def add_headers(response):
 @app.route("/u/<username>")
 @app.route("/live/<username>")
 def index(username=None):
-    return send_from_directory(SRC_DIR / "html", "index.html")
+    prefix = request.headers.get("X-Script-Name", "").rstrip("/")
+    if not prefix:
+        return send_from_directory(SRC_DIR / "html", "index.html")
+    html = (SRC_DIR / "html" / "index.html").read_text(encoding="utf-8")
+    html = html.replace('href="/', f'href="{prefix}/').replace('src="/', f'src="{prefix}/')
+    return html, 200, {"Content-Type": "text/html; charset=utf-8"}
 
 
 @app.route("/api/users")
@@ -679,12 +698,12 @@ def ws_user(ws, username):
             current_job["proc"] = None
 
     def start_engine_proc(below_normal=False):
-        flags = subprocess.CREATE_NO_WINDOW
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         if below_normal:
-            flags |= subprocess.BELOW_NORMAL_PRIORITY_CLASS
+            flags |= getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
         return subprocess.Popen(
             [str(ENGINE)],
-            cwd=ENGINE.parent,
+            cwd=ENGINE.parent if ENGINE.parent.exists() else None,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,

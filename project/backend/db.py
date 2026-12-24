@@ -1,10 +1,11 @@
 import json
+import os
 import sqlite3
 from pathlib import Path
 from threading import Lock
 from time import time
 
-DB_PATH = Path(__file__).parent / "database" / "chessoby.db"
+DB_PATH = Path(os.environ.get("DATA_DIR", str(Path(__file__).parent / "database"))) / "chessoby.db"
 DB_LOCK = Lock()
 
 

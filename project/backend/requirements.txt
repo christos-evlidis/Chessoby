@@ -1,0 +1,5 @@
+flask
+flask-sock
+python-chess
+gunicorn
+gevent
