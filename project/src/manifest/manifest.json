@@ -1,0 +1,11 @@
+{
+  "name": "Chessoby",
+  "short_name": "Chessoby",
+  "description": "Private, local Stockfish analysis for your Chess.com games.",
+  "start_url": "/",
+  "scope": "/",
+  "background_color": "#242321",
+  "theme_color": "#242321",
+  "display": "standalone",
+  "icons": []
+}
